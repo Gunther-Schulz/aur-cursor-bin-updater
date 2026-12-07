@@ -59,7 +59,7 @@ Cursor ships a newer Electron than its embedded VSCode version reports, so the w
 
 ```bash
 ar x cursor.deb data.tar.xz
-tar xJf data.tar.xz -O ./usr/share/cursor/cursor | strings | grep -oE 'Electron/[0-9]+'
+tar xJf data.tar.xz -O ./usr/share/cursor/grokbuild | strings | grep -oE 'Electron/[0-9]+'
 ```
 
 The major version becomes the `_electron=electronXX` dependency and launcher path.

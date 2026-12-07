@@ -13,12 +13,17 @@ electron_is_specified() {
 }
 
 detect_electron_from_deb() {
-  local deb=$1 tmpdir major
+  local deb=$1 tmpdir bin major=""
   tmpdir=$(mktemp -d)
   cp "$deb" "$tmpdir/pkg.deb"
   (cd "$tmpdir" && ar x pkg.deb data.tar.xz)
-  major=$(tar xJf "$tmpdir/data.tar.xz" -O ./usr/share/cursor/cursor \
-    | strings | grep -oE 'Electron/[0-9]+' | head -1 | cut -d/ -f2)
+  for bin in ./usr/share/cursor/grokbuild ./usr/share/cursor/cursor; do
+    major=$(tar xJf "$tmpdir/data.tar.xz" -O "$bin" 2>/dev/null \
+      | strings | grep -oE 'Electron/[0-9]+' | head -1 | cut -d/ -f2 || true)
+    if [ -n "$major" ]; then
+      break
+    fi
+  done
   rm -rf "$tmpdir"
   if [ -z "$major" ]; then
     echo "ERROR: Failed to detect Electron version from .deb" >&2
