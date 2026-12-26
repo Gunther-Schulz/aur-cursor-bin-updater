@@ -170,7 +170,7 @@ Before merging to `main`:
 - Check for special characters in values
 
 ### Electron version detection fails
-- Check that `ar` and `tar` can extract `./usr/share/cursor/cursor` from the downloaded `.deb`
+- Check that `ar` and `tar` can extract `./usr/share/cursor/grokbuild` or `./usr/share/cursor/cursor` from the downloaded `.deb`
 - Verify `strings` finds `Electron/NN` in the bundled binary
 - Confirm the detected major version matches an `electronNN` package in Arch repos
 
