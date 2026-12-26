@@ -7,7 +7,7 @@ Automated maintenance for the [cursor-bin](https://aur.archlinux.org/packages/cu
 This is **not** an installation guide for Cursor. It is the automation that:
 
 - Monitors Cursor releases via GitHub Actions (hourly, plus manual trigger)
-- Generates PKGBUILDs with correct version, commit, checksum, and Electron dependency
+- Generates PKGBUILDs with correct version, commit, per-arch checksums, and Electron dependency
 - Publishes updates to the AUR automatically from `main`
 
 The package itself repackages Cursor's official `.deb` and follows the same system-Electron approach as Arch's [`extra/code`](https://gitlab.archlinux.org/archlinux/packaging/packages/code) package.
@@ -36,7 +36,7 @@ paru -S cursor-bin
 ## Automated Workflow
 
 1. Query Cursor's stable update API and the AUR RPC for the current package state
-2. Download the upstream `.deb`
+2. Download the upstream x86_64 and aarch64 `.deb` files
 3. Detect the required `electronXX` dependency from the bundled Cursor binary
 4. Decide whether an update is needed (see below)
 5. Generate `PKGBUILD` from `PKGBUILD.sed`

@@ -48,13 +48,15 @@ if [ -f PKGBUILD ]; then
   CURRENT_PKGREL=${CURRENT_PKGREL:-1}
   CURRENT_COMMIT=$(grep -E '^_commit=' PKGBUILD | cut -d'=' -f2 | sed 's/ #.*//')
   CURRENT_ELECTRON=$(grep -E '^_electron=' PKGBUILD | cut -d'=' -f2)
-  CURRENT_SHA=$(grep -E '^sha512sums\[0\]=' PKGBUILD | cut -d'=' -f2)
+  CURRENT_SHA_X86_64=$(grep -E '^sha512sums_x86_64=' PKGBUILD | sed -E "s/^sha512sums_x86_64=\('([^']*)'\)/\1/")
+  CURRENT_SHA_AARCH64=$(grep -E '^sha512sums_aarch64=' PKGBUILD | sed -E "s/^sha512sums_aarch64=\('([^']*)'\)/\1/")
 else
   CURRENT_PKGVER=""
   CURRENT_PKGREL=1
   CURRENT_COMMIT=""
   CURRENT_ELECTRON=""
-  CURRENT_SHA=""
+  CURRENT_SHA_X86_64=""
+  CURRENT_SHA_AARCH64=""
 fi
 
 echo "🔍 Checking for updates..."
@@ -96,23 +98,30 @@ if [ "$CURRENT_PKGVER" != "$NEW_PKGVER" ] || [ "$CURRENT_COMMIT" != "$NEW_COMMIT
 elif ! electron_is_specified "$CURRENT_ELECTRON"; then
   NEEDS_DEB=true
   echo "Electron dependency not specified in PKGBUILD; will download .deb to detect"
+elif [ -z "${CURRENT_SHA_X86_64:-}" ] || [ -z "${CURRENT_SHA_AARCH64:-}" ]; then
+  NEEDS_DEB=true
+  echo "Missing per-arch checksums in PKGBUILD; will download .deb files"
 fi
 
 if [ "$NEEDS_DEB" = true ]; then
-  echo "⬇️  Downloading .deb file..."
-  curl -sf "https://downloads.cursor.com/production/${NEW_COMMIT}/linux/x64/deb/amd64/deb/cursor_${NEW_PKGVER}_amd64.deb" -o /tmp/cursor_test.deb
+  echo "⬇️  Downloading .deb files..."
+  curl -sf "https://downloads.cursor.com/production/${NEW_COMMIT}/linux/x64/deb/amd64/deb/cursor_${NEW_PKGVER}_amd64.deb" -o /tmp/cursor_test_amd64.deb
+  curl -sf "https://downloads.cursor.com/production/${NEW_COMMIT}/linux/arm64/deb/arm64/deb/cursor_${NEW_PKGVER}_arm64.deb" -o /tmp/cursor_test_arm64.deb
 
-  echo "🔐 Calculating SHA512 checksum..."
-  NEW_SHA=$(sha512sum /tmp/cursor_test.deb | cut -d ' ' -f 1)
-  echo "SHA512: ${NEW_SHA:0:20}..."
+  echo "🔐 Calculating SHA512 checksums..."
+  NEW_SHA_X86_64=$(sha512sum /tmp/cursor_test_amd64.deb | cut -d ' ' -f 1)
+  NEW_SHA_AARCH64=$(sha512sum /tmp/cursor_test_arm64.deb | cut -d ' ' -f 1)
+  echo "x86_64 SHA512: ${NEW_SHA_X86_64:0:20}..."
+  echo "aarch64 SHA512: ${NEW_SHA_AARCH64:0:20}..."
 
   echo "⚡ Detecting Electron version from bundled binary..."
-  _ELECTRON=$(detect_electron_from_deb /tmp/cursor_test.deb)
+  _ELECTRON=$(detect_electron_from_deb /tmp/cursor_test_amd64.deb)
   echo "Detected Electron dependency: ${_ELECTRON}"
 else
   echo "⏭️  Skipping .deb download (version unchanged, electron already specified: ${CURRENT_ELECTRON})"
   _ELECTRON=$CURRENT_ELECTRON
-  NEW_SHA=$CURRENT_SHA
+  NEW_SHA_X86_64=$CURRENT_SHA_X86_64
+  NEW_SHA_AARCH64=$CURRENT_SHA_AARCH64
 fi
 echo ""
 
@@ -129,7 +138,8 @@ LOCAL_NEEDS_UPDATE=false
 [ "$CURRENT_COMMIT" != "$NEW_COMMIT" ] && LOCAL_NEEDS_UPDATE=true
 [ "$CURRENT_ELECTRON" != "$_ELECTRON" ] && LOCAL_NEEDS_UPDATE=true
 [ "$CURRENT_PKGREL" != "$NEW_PKGREL" ] && LOCAL_NEEDS_UPDATE=true
-[ "$CURRENT_SHA" != "$NEW_SHA" ] && LOCAL_NEEDS_UPDATE=true
+[ "${CURRENT_SHA_X86_64:-}" != "$NEW_SHA_X86_64" ] && LOCAL_NEEDS_UPDATE=true
+[ "${CURRENT_SHA_AARCH64:-}" != "$NEW_SHA_AARCH64" ] && LOCAL_NEEDS_UPDATE=true
 
 AUR_NEEDS_UPDATE=false
 [ "${AUR_PKGVER:-}" != "$NEW_PKGVER" ] && AUR_NEEDS_UPDATE=true
@@ -152,13 +162,15 @@ echo "📝 Generating PKGBUILD from template..."
 awk -v pkgver="$NEW_PKGVER" \
     -v pkgrel="$NEW_PKGREL" \
     -v commit="$NEW_COMMIT" \
-    -v sha="$NEW_SHA" \
+    -v sha_x86_64="$NEW_SHA_X86_64" \
+    -v sha_aarch64="$NEW_SHA_AARCH64" \
     -v electron="$_ELECTRON" \
     'BEGIN {OFS=""} 
      /^pkgver=/ {print "pkgver=" pkgver; next}
      /^pkgrel=/ {print "pkgrel=" pkgrel; next}
      /^_commit=/ {print "_commit=" commit; next}
-     /^sha512sums\[0\]=/ {print "sha512sums[0]=" sha; next}
+     /^sha512sums_x86_64=/ {print "sha512sums_x86_64=('\''" sha_x86_64 "'\'')"; next}
+     /^sha512sums_aarch64=/ {print "sha512sums_aarch64=('\''" sha_aarch64 "'\'')"; next}
      /^_electron=/ {print "_electron=" electron; next}
      {print}' PKGBUILD.sed > PKGBUILD.test || {
   echo "❌ ERROR: Failed to generate PKGBUILD"
@@ -198,13 +210,29 @@ else
   echo "✓ _electron is correct"
 fi
 
-if ! grep -q "^sha512sums\[0\]=${NEW_SHA}" PKGBUILD.test; then
-  echo "❌ ERROR: sha512sum not set correctly"
-  echo "   Expected: sha512sums[0]=${NEW_SHA:0:20}..."
-  echo "   Got: $(grep '^sha512sums\[0\]=' PKGBUILD.test || echo 'not found')"
+if ! grep -q "^sha512sums_x86_64=('${NEW_SHA_X86_64}')$" PKGBUILD.test; then
+  echo "❌ ERROR: x86_64 sha512sum not set correctly"
+  echo "   Expected: sha512sums_x86_64=('${NEW_SHA_X86_64:0:20}...')"
+  echo "   Got: $(grep '^sha512sums_x86_64=' PKGBUILD.test || echo 'not found')"
   VALIDATION_FAILED=1
 else
-  echo "✓ sha512sum is correct"
+  echo "✓ x86_64 sha512sum is correct"
+fi
+
+if ! grep -q "^sha512sums_aarch64=('${NEW_SHA_AARCH64}')$" PKGBUILD.test; then
+  echo "❌ ERROR: aarch64 sha512sum not set correctly"
+  echo "   Expected: sha512sums_aarch64=('${NEW_SHA_AARCH64:0:20}...')"
+  echo "   Got: $(grep '^sha512sums_aarch64=' PKGBUILD.test || echo 'not found')"
+  VALIDATION_FAILED=1
+else
+  echo "✓ aarch64 sha512sum is correct"
+fi
+
+if ! grep -q "^arch=('x86_64' 'aarch64')$" PKGBUILD.test; then
+  echo "❌ ERROR: arch array missing aarch64"
+  VALIDATION_FAILED=1
+else
+  echo "✓ aarch64 is in arch"
 fi
 
 if ! grep -q "ripgrep" PKGBUILD.test; then

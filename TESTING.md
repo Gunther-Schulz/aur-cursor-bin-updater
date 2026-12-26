@@ -118,7 +118,7 @@ git checkout PKGBUILD
 - ✅ `_commit` is set correctly
 - ✅ `pkgrel` is set correctly (reset on version bump, incremented on electron-only fix)
 - ✅ `_electron` is detected from the bundled Cursor binary
-- ✅ `sha512sum[0]` is calculated correctly
+- ✅ per-arch `sha512sums_x86_64` and `sha512sums_aarch64` are calculated correctly
 - ✅ `ripgrep` dependency is present
 - ✅ All other dependencies are preserved
 
