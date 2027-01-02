@@ -38,5 +38,7 @@ package() {
   sed -e "s|code-flags|cursor-flags|" -e "s|/usr/lib/code|/${_app}|" -e "s|/usr/lib/code/code.mjs|/${_app}/cursor.mjs|" \
     -e "s|name=electron|name=${_electron}|" "${srcdir}"/code.sh | install -Dm755 /dev/stdin "${pkgdir}"/usr/share/cursor/cursor
   install -d "$pkgdir"/usr/bin
+  ln -sf /usr/share/cursor/cursor "$pkgdir"/usr/share/cursor/grokbuild
   ln -sf /usr/share/cursor/cursor "$pkgdir"/usr/bin/cursor
+  ln -sf /usr/share/cursor/cursor "$pkgdir"/usr/bin/grok-build
 }
